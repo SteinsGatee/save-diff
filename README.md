@@ -1,40 +1,50 @@
-# Save Diff · 游戏存档对比
+[![Save Diff](banner.svg)](https://steinsgatee.github.io/save-diff/)
 
-把通关前后的两份 JSON 放在一起，看看金币、背包、剧情标记到底改了什么。
+**通关前后，存档到底改了什么？** 放进两份 JSON，列出数值、背包和任务的每一处变化。
 
-**[打开在线工具](https://steinsgatee.github.io/save-diff/)**　·　[查看单文件源码](index.html)
+What changed between two game saves? Drop in both files and see every difference.
 
-## 试一遍
+**[打开工具](https://steinsgatee.github.io/save-diff/)** · [English](README.en.md)
 
-打开示例，看看玩家从海港抵达灯塔时拿到了什么。
+[![两份示例存档有 11 处不同，金币从 420 变成 585](preview.png)](https://steinsgatee.github.io/save-diff/)
 
-| 路径 | 之前 | 之后 | 变化 |
-| --- | --- | --- | --- |
-| `/player/coins` | 420 | 585 | +165 |
-| `/player/level` | 7 | 8 | +1 |
-| `/inventory/2` | — | 指南针 | 新增 |
+## 比较规则
 
-搜索 `inventory`，再点「交换存档」，指南针会从新增变成删除。点击「载入示例」重置。
+| 内容 | 规则 |
+| :-- | :-- |
+| 数组 | 按内容对齐，对象优先按 `id`、`uuid`、`key` 或 `name` 对应。删掉背包第一格只算一处变化 |
+| 数字数组 | 长度相同时（坐标、地图）按位置比较 |
+| 顺序 | 列表只是换了顺序，算一处变化，并注明内容没变 |
+| 对象 | 忽略键的顺序，新增或删除整个分支只算一处 |
 
-要检查自己的记录，把通关前后的 JSON 分别拖进 A、B 两个面板。也可以直接粘贴，或在手机上点「打开 JSON」选文件。
+列表里的对象会带上名字。看到 `/crew/0/hp` 时，旁边写着这是谁。筛选框里输入 `-playTime` 可以排除不关心的字段。
 
-## 对比规则
+## 导出可以放心用
 
-对象按键比较，忽略键的顺序。数组按下标比较，尾部删除从后往前执行。新增或删除整个对象时只算一次。超出 JavaScript 安全整数范围的 ID 请用字符串表示。
+导出的是标准 JSON Patch（[RFC 6902](https://www.rfc-editor.org/rfc/rfc6902)），按顺序执行。每次比较后，页面都会把它应用到「之前」，确认结果和「之后」完全一致，不一致时会提示不要使用。
 
-「导出差异」保存从左到右的完整 JSON Patch，包括被筛选隐藏的项。工具只读取原存档。
-
-将 `{"coins":20,"items":["钥匙"]}` 改为 `{"coins":15,"items":[]}` 会得到
+把 `{"coins":20,"items":["钥匙","药水"]}` 改成 `{"coins":15,"items":["药水"]}`，得到
 
 ```json
 [
-  {"op":"replace","path":"/coins","value":15},
-  {"op":"remove","path":"/items/0"}
+  {"op": "replace", "path": "/coins", "value": 15},
+  {"op": "remove", "path": "/items/0"}
 ]
 ```
 
-路径采用 JSON Pointer，键中的 `~` 和 `/` 分别编码为 `~0` 和 `~1`。界面每次显示 500 条匹配项，点击「显示更多差异」可以继续查看。
+## 能打开的文件
+
+- JSON，以及很多 HTML5 游戏使用的 Base64 编码 JSON。
+- 一次拖入两份时，修改时间较早的放在左边。
+- 格式有误时会指出大概在第几行。
+- 超出 JavaScript 精确范围的大整数会给出提示，这类 ID 最好存成字符串。
+
+文件只在浏览器里读取，不会上传，也不会改动原文件。
 
 ## 本地使用
 
-下载仓库里的 `index.html`，在现代浏览器中直接打开。页面不依赖外部脚本，不用安装或登录，数据只在本地处理。
+下载 [index.html](index.html)，用浏览器打开即可。只有这一个文件，断网也能用。运行测试需要 Node.js 20 或更高版本，其中一项会用 4,000 对随机数据检查导出结果。
+
+```sh
+node --test
+```

@@ -1,224 +1,444 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>Save Diff · 游戏存档对比</title>
+<meta name="description" content="对比两份 JSON 存档，看清数值、背包和任务到底改了什么。Compare two JSON game saves and see exactly what changed.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234f3cc0'/%3E%3Cpath d='M6 5h9l3 3v11H6z' fill='%23fff'/%3E%3Cpath d='M8.5 5h5v4h-5z' fill='%234f3cc0'/%3E%3Cpath d='M8 13h8v6H8z' fill='%23ffc64f'/%3E%3C/svg%3E">
 <style>
-:root{--ink:#232040;--muted:#605e7b;--line:#d8d6e6;--violet:#5643c6;--mint:#b9f27f;--paper:#fff;--mono:ui-monospace,'SFMono-Regular',Consolas,monospace}
+:root{color-scheme:light;--ink:#10343a;--soft:#4a6669;--line:#dbe6e3;--wash:#f3f8f6;--key:#4f3cc0;--key-wash:#efecfc;--up:#17655f;--up-wash:#dff0ec;--down:#b4422a;--down-wash:#fdebe6;--warm:#ffc64f;--mono:ui-monospace,"SF Mono","SFMono-Regular",Consolas,monospace;--head:Archivo,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);background-color:#f3f2f8;background-image:radial-gradient(#dfddec 0.9px,transparent 1px);background-size:16px 16px;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
-main{width:min(1140px,92%);margin:auto}
-header,footer,.row,.title,.actions,header strong,h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-header,footer,.row,.title{justify-content:space-between}
-header{padding:21px 0;border-bottom:1px solid #d4d0e4}
-header strong{font:900 20px var(--mono);letter-spacing:-.8px}
-header span,.sub,footer{font-size:13px;color:var(--muted)}
-header span:before{display:inline-block;content:"";width:8px;height:8px;background:#56ad6f;border-radius:2px;margin-right:7px}
-.title{margin:27px 0 23px}.actions{gap:8px}
-h1,h2,p{margin:0}h1{font-size:clamp(27px,3vw,36px);line-height:1.35;letter-spacing:-.04em}
-p{margin-top:6px;color:var(--muted)}h2{font-size:16px;min-width:0;flex-wrap:nowrap}
-a{color:inherit;text-underline-offset:4px}
-button,input,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;min-width:0;max-width:100%}
-button,input{min-height:40px;padding:8px 13px;font-size:14px}
-button{font-weight:600;cursor:pointer;box-shadow:0 2px #dbd8e9}
-button:hover:enabled{border-color:var(--violet)}button:active:enabled{transform:translateY(1px);box-shadow:none}
-button.main,button[aria-pressed=true]{color:white;background:var(--violet);border-color:var(--violet);box-shadow:0 2px #352790}
+[hidden]{display:none!important}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main,header{max-width:1200px;margin:auto;padding-inline:max(20px,4vw)}
+h1,h2,h3,p,dl,dd{margin:0}
+a{color:var(--key);text-underline-offset:4px}
+header{display:flex;align-items:center;gap:10px 22px;padding-block:18px;flex-wrap:wrap}
+header strong{display:flex;align-items:center;gap:11px;font:760 21px var(--head);margin-right:auto}
+header svg{width:36px;height:36px}
+header span{color:var(--soft);font-size:14px}
+button,input{font:inherit;color:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid #bccfcb;background:#fff;padding:8px 16px;min-width:0}
+button{cursor:pointer;font-weight:600;white-space:nowrap}
+button:hover:enabled{border-color:var(--key);background:var(--key-wash)}
 button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid #8b72f5;outline-offset:3px}
-.box{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0;box-shadow:0 3px 0 #e0deec}
-.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-bottom:20px}
-.split .box{padding:0;overflow:hidden;background:#211f36;border-color:#393655;box-shadow:0 4px #c9c5dd}
-.split .row{padding:12px 16px;flex-wrap:nowrap;color:#fff;border-bottom:1px solid #47435e;background:#302d4b}
-.split button{box-shadow:none;border-color:#615e7d;color:#fff;background:#3d3a59;flex:none;min-height:36px;padding:6px 11px;font-size:13px}
-.split button:hover:enabled{background:#514d78;border-color:#aca3fb}
-.slot{font:800 15px var(--mono);background:#c9bbff;color:#211f36;padding:4px 8px;border-radius:5px}
-.split section:last-child .slot{background:var(--mint)}
-.filename{font:12px var(--mono);font-weight:400;color:#c7c5dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
-textarea{display:block;resize:vertical;tab-size:2;width:100%;padding:14px 18px;background:#211f36;color:#e3defd;caret-color:var(--mint);border:0;outline-offset:-3px;border-radius:0;font:14px/1.55 var(--mono);min-height:108px;scrollbar-color:#5c587a #211f36}
-textarea:focus-visible{outline-offset:-3px}
-.split section:last-child textarea{color:#d6f3d3}
-.split .drag{outline:3px dashed var(--violet);outline-offset:3px}
-#query{width:265px;background:#f8f7fd}
-#filters button{box-shadow:none;border-color:transparent}
-#filters button[aria-pressed=false]{color:var(--muted);background:#f2f1f8}
-#filters button:hover{border-color:var(--violet)}
-.scroll{overflow:auto;max-height:540px;margin:18px 0 0}
-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:14px}
-th,td{text-align:left;padding:11px 12px;border-bottom:1px solid #e6e4ef;overflow-wrap:anywhere}
-th{font-weight:600;color:var(--muted);font-size:13px;background:#f4f3f9;position:sticky;top:0;z-index:1}
-th:first-child{width:92px}th:nth-child(2){width:31%}
-td:not(:first-child){font:14px/1.5 var(--mono);white-space:pre-wrap}
-td:nth-child(3){color:var(--muted)}
-tr:hover td{background:#faf9ff}
-td span,.delta{display:inline-block;white-space:nowrap;border-radius:5px;font:600 12px/1.55 var(--mono);padding:2px 8px}
-.replace span{color:#5941c4;background:#eee9ff}
-.add span,.delta{color:#14623a;background:#e0f7e8}
-.remove span,.loss{color:#ac3249;background:#ffe8ed}
-.delta{margin-left:8px;white-space:normal}
-#count{margin:13px 0 0}#more{margin-top:12px}
-#notice:not(:empty){padding:10px 14px;margin:14px 0;background:#ffe6eb;border-left:3px solid #be3652;border-radius:4px;overflow-wrap:anywhere}
-details{margin:22px 0;font-size:14px}summary{cursor:pointer;font-weight:600;color:var(--muted)}
-footer{border-top:1px solid var(--line);padding:20px 0 30px}
-@media(max-width:760px){
-  header{padding:15px 0}header strong{font-size:17px}header span{font-size:12px}
-  .title{margin:22px 0 18px;gap:16px}p{font-size:14px}
-  .split{grid-template-columns:minmax(0,1fr);gap:14px}.box{padding:14px}
-  .split .row{padding:9px 12px}textarea{height:124px;font-size:16px;padding:10px 14px}
-  #query{width:100%;font-size:16px}#filters{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-  button,#filters button{font-size:13px;padding:8px;overflow-wrap:anywhere}
-  .title .actions{display:grid;grid-template-columns:auto auto auto;width:100%;gap:5px}
-  .scroll{max-height:none;overflow:visible;margin-top:9px}table,tbody{display:block}
-  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  tr{display:grid;grid-template-columns:57px minmax(0,1fr) 50%;padding:12px 0;border-top:1px solid #e6e4ef;gap:8px 4px}
-  td{padding:0;border:0}td:nth-child(2){grid-column:2/4;align-self:center}
-  td:nth-child(3){grid-column:1/3}td:nth-child(4){grid-column:3}
-  td:nth-child(3),td:nth-child(4){padding:6px 9px;border-radius:6px;background:#f7f6fb}
-  td:nth-child(3):before,td:nth-child(4):before{display:block;font:12px/1.6 sans-serif;color:var(--muted)}
-  td:nth-child(3):before{content:"之前"}td:nth-child(4):before{content:"之后"}
-  td:not(:first-child){font-size:13px}.delta{margin-left:5px}
+button.main{background:var(--key);border-color:var(--key);color:#fff}
+button.main:hover:enabled{background:#382a93}
+#lang{min-height:38px;padding:5px 14px}
+:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
+.lead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px 40px;align-items:end;padding:34px 0 30px}
+h1{font:760 clamp(29px,4.4vw,50px)/1.16 var(--head);letter-spacing:-.018em;overflow-wrap:anywhere;text-wrap:balance}
+#about{margin-top:14px;color:var(--soft);font-size:17px}
+.acts{display:flex;gap:10px;flex-wrap:wrap}
+#notice:not(:empty){background:var(--down-wash);color:#7d2614;border-radius:10px;padding:13px 18px;margin-bottom:24px;overflow-wrap:anywhere;white-space:pre-line}
+.panels{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px}
+.panel{border:1px solid #bccfcb;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.panel.over{border-color:var(--key);box-shadow:0 0 0 3px var(--key-wash)}
+.panel>div{display:flex;align-items:center;gap:12px;padding:9px 9px 9px 18px}
+.panel h2{font:760 17px/1.4 var(--head);white-space:nowrap}
+.panel span{color:var(--soft);font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.panel button{min-height:38px;padding:5px 13px}
+textarea{display:block;width:100%;flex:1 0 auto;height:208px;resize:vertical;border:0;border-top:1px solid var(--line);background:var(--wash);color:inherit;padding:14px 18px;font:14px/1.6 var(--mono);tab-size:2;outline-offset:-3px!important;border-radius:0}
+#swap{align-self:center;padding:8px;width:44px}
+#swap svg{display:block;width:26px;height:26px}
+#stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-block:2px solid var(--ink);margin-top:36px}
+#stats div{padding:16px 18px 17px;min-width:0}
+#stats div+div{border-left:1px solid var(--line)}
+#stats div:first-child{padding-left:0}
+#stats dt{color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+#stats dd{font:760 clamp(22px,2.7vw,32px)/1.3 var(--head);letter-spacing:-.01em;overflow-wrap:anywhere}
+#stats small{display:block;font-size:14px;font-weight:600}
+.up{color:var(--up)}.down{color:var(--down)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:30px 0 14px}
+#query{flex:1 1 210px;max-width:330px}
+.seg{display:flex;border:1px solid #bccfcb;border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding-inline:14px}
+.seg button+button{border-left:1px solid #bccfcb}
+.seg button[aria-pressed=true]{background:var(--key-wash);color:#33248f}
+.seg button:focus-visible{outline-offset:-3px}
+.push{margin-left:auto;display:flex;gap:10px}
+.group{border-top:1px solid var(--ink)}
+.group>summary{display:flex;gap:12px;align-items:baseline;padding:13px 0;cursor:pointer;font:760 18px/1.5 var(--head);overflow-wrap:anywhere}
+.group>summary small{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--soft)}
+.group>summary::before{content:"";flex:none;width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(-45deg) translate(-2px,0)}
+.group[open]>summary::before{transform:rotate(45deg) translate(-2px,-2px)}
+.group>summary::-webkit-details-marker{display:none}
+.group>summary{list-style:none}
+.row{display:grid;grid-template-columns:62px minmax(0,3fr) minmax(0,4fr) 24px minmax(0,4fr);gap:14px;align-items:start;padding:11px 0;border-top:1px solid var(--line)}
+.row:hover{background:var(--wash)}
+.tag{font-size:13px;font-weight:650;border-radius:6px;padding:2px 0;text-align:center;background:var(--key-wash);color:#33248f}
+.add .tag{background:var(--up-wash);color:#0c4541}.remove .tag{background:var(--down-wash);color:var(--down)}
+.row code{font:14px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:15em;overflow:auto}
+.row .path{font-weight:600}
+.row .was{color:var(--soft)}
+.row .to{color:var(--soft);text-align:center;line-height:1.5}
+.add .was,.add .to,.remove .to,.remove .now{visibility:hidden}
+.remove .was{color:inherit}
+.row b{font:600 14px/1.6 var(--mono);margin-left:10px;white-space:nowrap}
+.row small{display:block;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--soft)}
+.group>button{margin:8px 0 18px}
+#none{padding:20px 0;color:var(--soft);border-top:1px solid var(--ink)}
+.formats{margin:54px 0 0;border-top:2px solid var(--ink);padding-top:24px}
+.formats section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3fr);gap:4px 32px;padding:16px 0;border-top:1px solid var(--line)}
+.formats h2{font:760 19px/1.4 var(--head);margin-bottom:16px}
+.formats h3{font:760 17px/1.5 var(--head)}
+.formats section p{color:var(--soft);max-width:70ch}
+footer{display:flex;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;padding:30px 0 44px;font-size:15px}
+body.drop:after{content:attr(data-drop);position:fixed;inset:14px;background:#fffffff2;display:grid;place-items:center;text-align:center;border:3px dashed var(--key);border-radius:20px;color:var(--key);font:760 28px var(--head);pointer-events:none;z-index:3}
+@media(max-width:860px){.lead{grid-template-columns:minmax(0,1fr);padding:18px 0 24px}.push{margin-left:0}}
+@media(max-width:700px){
+header .local{order:3;width:100%;margin-top:-6px;font-size:13.5px}
+input,textarea{font-size:16px}
+.panels{grid-template-columns:minmax(0,1fr)}textarea{height:150px}#swap{justify-self:center}#swap svg{transform:rotate(90deg)}
+#stats{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+#stats div{padding:12px 14px}#stats div:nth-child(odd){border-left:0;padding-left:0}#stats div:nth-child(n+3){border-top:1px solid var(--line)}
+#query{max-width:none;flex-basis:100%}.seg{width:100%}.seg button{flex:1;padding-inline:4px;font-size:14px}.push{width:100%}.push button{flex:1}
+.row{grid-template-columns:52px minmax(0,1fr);gap:4px 12px}.row .was,.row .now{grid-column:2}.row .to{display:none}
+.add .was,.remove .now{display:none}
+.was::before{content:attr(data-side) " ";font:14px -apple-system,"PingFang SC",sans-serif;color:var(--soft)}.now::before{content:attr(data-side) " ";font:14px -apple-system,"PingFang SC",sans-serif;color:var(--soft)}
+.formats section{grid-template-columns:minmax(0,1fr)}
 }
+/* Archivo, Copyright 2020 The Archivo Project Authors, SIL Open Font License 1.1 (https://openfontlicense.org). Latin subset. */
+@font-face{font-family:Archivo;font-weight:760;font-display:block;src:url(data:font/woff2;base64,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) format("woff2")}
 </style>
+</head>
+<body>
+<header>
+<strong><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="6.5" fill="#4f3cc0"/><path d="M6 5h9l3 3v11H6z" fill="#fff"/><path d="M8.5 5h5v4h-5z" fill="#4f3cc0"/><path d="M8 13h8v6H8z" fill="#ffc64f"/></svg>Save Diff</strong>
+<span class="local" data-en="Files stay on this device">文件只在本机读取</span>
+<button id="lang"></button>
+</header>
 <main>
-<header><strong>
-<svg width="34" height="34" viewBox="0 0 16 16" fill="#302d4b" aria-hidden="true" shape-rendering="crispEdges">
-<path d="M1 1h12v1h1v1h1v12H1z"/><path fill="#b6a4ff" d="M2 2h1v5h9V2h1v1h1v11h-1V8H3v6H2z"/>
-<path fill="#c7ed96" d="M4 9h8v5H4zM5 2h4v4H5zM10 2h1v4h-1z"/><path d="M6 10h4v1H6zM6 12h3v1H6z"/></svg>
-Save Diff</strong><span>本地处理 · 数据不上传</span></header>
-<div class="title"><div><h1>游戏存档对比</h1><p>拖入或粘贴两份 JSON，查看数值、背包与任务进度的变化。</p></div><div class="actions"><button id="sample">载入示例</button><button id="swap">交换存档 ⇄</button><button class="main" id="export">导出差异 ↓</button></div></div>
+<div class="lead"><div><h1 id="finding"></h1><p id="about"></p></div>
+<div class="acts"><button id="sample" data-en="Load the example">载入示例</button><button id="save" class="main" data-en="Export JSON Patch">导出 JSON Patch</button></div></div>
 <div id="notice" role="status"></div>
-<div class="split" id="inputs"></div>
-<section class="box">
-<div class="row"><div class="actions" id="filters"></div><input id="query" type="search" placeholder="按路径或值筛选…" aria-label="按路径或值筛选"></div>
-<div class="scroll"><table><thead><tr><th>状态</th><th>路径</th><th>之前</th><th>之后</th></tr></thead><tbody id="rows"></tbody></table></div><button id="more" hidden>显示更多差异</button><p class="sub" id="count" role="status"></p>
+<div class="panels">
+<section class="panel"><div><h2 data-en="Before">之前</h2><span></span><button data-en="Open">打开</button><input hidden type="file" accept=".json,.txt,.sav,.save,.dat,application/json"></div><textarea spellcheck="false"></textarea></section>
+<button id="swap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h15l-4-4M20 15H5l4 4"/></svg></button>
+<section class="panel"><div><h2 data-en="After">之后</h2><span></span><button data-en="Open">打开</button><input hidden type="file" accept=".json,.txt,.sav,.save,.dat,application/json"></div><textarea spellcheck="false"></textarea></section>
+</div>
+<div id="view">
+<dl id="stats"></dl>
+<div class="bar"><div class="seg" role="group" id="ops"></div><input type="search" id="query" placeholder="筛选，前面加 - 表示排除" data-en-ph="Filter, or -word to leave out">
+<div class="push"><button id="copy" data-en="Copy summary">复制摘要</button></div></div>
+<div id="list"></div><p id="none" role="status" hidden></p>
+</div>
+<section class="formats"><h2 data-en="How the comparison works">比较规则</h2>
+<section><h3 data-en="Lists">数组</h3><p data-en="Items are matched by content, and objects by id, uuid, key or name when they have one. Removing the first item is one change, not a change to every item after it. Number lists of equal length, such as coordinates and maps, are compared position by position.">按内容对齐，对象优先按 id、uuid、key 或 name 对应。删掉第一项只算一处变化，后面的不会跟着全变。长度相同的数字数组（坐标、地图）按位置比较。</p></section>
+<section><h3 data-en="Objects">对象</h3><p data-en="Key order does not matter. Adding or removing a whole branch counts once.">忽略键的顺序。新增或删除整个分支只算一处。</p></section>
+<section><h3 data-en="Paths">路径</h3><p data-en="Paths are JSON Pointers. Removed items show where they were in the first save, everything else shows where it is in the second.">用 JSON Pointer 表示。删除的项写它在「之前」里的位置，其余写在「之后」里的位置。</p></section>
+<section><h3 data-en="Export">导出</h3><p data-en="The export is a standard JSON Patch (RFC 6902), to be applied in order. After every comparison the page applies it to the first save and checks that the result equals the second. Your files are never changed.">标准 JSON Patch（RFC 6902），按顺序执行。每次比较后，页面都会把它应用到「之前」，确认结果等于「之后」。不会改动你的文件。</p></section>
+<section><h3 data-en="File types">文件</h3><p data-en="JSON, and JSON wrapped in Base64 as many HTML5 games store it. Drop two files at once and the older one goes on the left.">支持 JSON，以及很多 HTML5 游戏使用的 Base64 编码 JSON。一次拖入两份，修改时间较早的放在左边。</p></section>
 </section>
-<details><summary>数组、路径和导出规则</summary><p>数组按下标比较，对象忽略键顺序。新增或删除整个分支只记一次。路径用 JSON Pointer，根节点在表中显示为 (root)。数字旁的增减量等于后值减前值。导出包含全部差异，格式是按顺序执行的 JSON Patch。建议先备份，工具不会修改原文件。超大整数 ID 请在原始数据中用字符串表示。</p></details>
-<footer><a href="https://github.com/SteinsGatee/save-diff">源代码 ↗</a><a href="https://github.com/SteinsGatee">Akuya · 未来道具研究所</a></footer>
+<footer><a href="https://github.com/SteinsGatee/save-diff" data-en="Source code">源代码</a><a href="https://github.com/SteinsGatee" data-en="More tools by Akuya">Akuya 的更多工具</a></footer>
 </main>
 <script>
 'use strict';
-const $ = id => document.getElementById(id);
-function say(message=''){ $('notice').textContent=message }
-function download(name,data,type){
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([data],{type}));
-  a.download=name;
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+{
+// <core>
+const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),own=Object.hasOwn;
+/** A text form that ignores key order, so equal values have equal text. */
+function canon(v,seen){
+  if(v===null||typeof v!=='object')return JSON.stringify(v);
+  const hit=seen?.get(v);
+  if(hit)return hit;
+  const text=Array.isArray(v)?`[${v.map(x=>canon(x,seen)).join(',')}]`:`{${Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k],seen)).join(',')}}`;
+  seen?.set(v,text);
+  return text;
 }
-const demo=[
-  {player:{level:7,coins:420,hp:80},stage:'海港',inventory:['钥匙','蓝药水'],quest:{letter:'送到灯塔'}},
-  {player:{level:8,coins:585,hp:100},stage:'灯塔',inventory:['钥匙','星砂','指南针'],badges:['夜航者']}
-];
-for(const [i,title] of ['之前','之后'].entries()){
-  const div=document.createElement('section');div.className='box';
-  div.innerHTML='<div class="row"><h2><span class="slot">'+(i?"B":"A")+'</span>'+title+'</h2><span class="filename" id="name'+i+'"></span><button id="open'+i+'">打开 JSON</button></div>'+
-    '<input hidden type="file" id="file'+i+'" accept=".json,.txt,application/json">'+
-    '<textarea rows="7" spellcheck="false" id="json'+i+'" aria-label="'+title+'的存档"></textarea>';
-  $('inputs').append(div);
-  $('open'+i).onclick=()=>$('file'+i).click();
-  async function readFile(file){
-    if(!file)return;
-    try{
-      $('json'+i).value=await file.text();
-      $('name'+i).textContent=file.name;
-      compare();
-    }catch{say('无法读取「'+file.name+'」。')}
-  }
-  $('file'+i).onchange=e=>{readFile(e.target.files[0]);e.target.value=''};
-  div.ondragover=e=>{e.preventDefault();div.classList.add('drag')};
-  div.ondragleave=()=>div.classList.remove('drag');
-  div.ondrop=e=>{
-    e.preventDefault();div.classList.remove('drag');readFile(e.dataTransfer.files[0]);
-  };
-  $('json'+i).oninput=()=>{$('name'+i).textContent='手动编辑';compare()};
-}
-function diff(a,b){
-  const result=[];
-  function walk(x,y,path){
-    if(x===y)return;
-    if(x===undefined){result.push({op:'add',path,value:y});return}
-    if(y===undefined){result.push({op:'remove',path,old:x});return}
-    if(!x||!y||typeof x!=='object'||typeof y!=='object'||Array.isArray(x)!==Array.isArray(y)){
-      result.push({op:'replace',path,old:x,value:y});return;
-    }
-    if(Array.isArray(x)){
-      for(let i=0;i<Math.min(x.length,y.length);i++)walk(x[i],y[i],path+'/'+i);
-      for(let i=x.length-1;i>=y.length;i--)walk(x[i],undefined,path+'/'+i);
-      for(let i=x.length;i<y.length;i++)walk(undefined,y[i],path+'/'+i);
-    }else{
-      for(const k of new Set([...Object.keys(x),...Object.keys(y)])){
-        const key=k.replaceAll('~','~0').replaceAll('/','~1');
-        walk(Object.hasOwn(x,k)?x[k]:undefined,Object.hasOwn(y,k)?y[k]:undefined,path+'/'+key);
+/** Longest common subsequence (Myers). Returns matched index pairs, or null when the lists differ too much. */
+function common(a,b,most=1200){
+  const n=a.length,m=b.length,size=Math.min(n+m,most),off=size+1,v=new Int32Array(2*size+3),trail=[];
+  for(let d=0;d<=size;d++){
+    trail.push(v.slice(off-d-1,off+d+2));
+    for(let k=-d;k<=d;k+=2){
+      let x=k===-d||(k!==d&&v[off+k-1]<v[off+k+1])?v[off+k+1]:v[off+k-1]+1,y=x-k;
+      while(x<n&&y<m&&a[x]===b[y]){x++;y++}
+      v[off+k]=x;
+      if(x>=n&&y>=m){
+        const out=[];
+        for(let i=d,p=n,q=m;i>=0;i--){
+          const w=trail[i],at=j=>w[j+i+1],k2=p-q,back=k2===-i||(k2!==i&&at(k2-1)<at(k2+1))?k2+1:k2-1,px=i?at(back):0,py=px-(i?back:0);
+          while(p>px&&q>py&&p>0&&q>0&&a[p-1]===b[q-1])out.push([--p,--q]);
+          p=px;q=py;
+        }
+        return out.reverse();
       }
     }
   }
-  walk(a,b,'');return result;
+  return null;
 }
-const labels={all:'全部',add:'新增',remove:'删除',replace:'修改'};
-let data=[],filter='all';
-function compare(){
-  say();data=[];filter='all';
+/** How well two different items correspond: 0 means they are unrelated. */
+function likeness(x,y,sameCount){
+  if(isObject(x)&&isObject(y)){
+    for(const k of ['id','uuid','guid','key'])if(own(x,k)&&own(y,k))return x[k]===y[k]?2:0;
+    if(own(x,'name')&&own(y,'name')&&x.name===y.name)return 2;
+    const keys=new Set([...Object.keys(x),...Object.keys(y)]);
+    let same=0;
+    for(const k of keys)if(own(x,k)&&own(y,k)&&canon(x[k])===canon(y[k]))same++;
+    return same/keys.size>=.5?same/keys.size:0;
+  }
+  if(Array.isArray(x)&&Array.isArray(y))return .4;
+  if(typeof x==='number'&&typeof y==='number')return .4;
+  return sameCount&&typeof x===typeof y&&typeof x!=='object'?.3:0;
+}
+/** Pair up what is left between two matched items, keeping the order. */
+function pairUp(xs,ys){
+  const n=xs.length,m=ys.length;
+  if(!n||!m)return [];
+  if(n*m>40000)return Array.from({length:Math.min(n,m)},(_,i)=>[i,i]);
+  const best=Array.from({length:n+1},()=>new Float64Array(m+1)),like=xs.map(x=>ys.map(y=>likeness(x,y,n===m)));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+    best[i][j]=Math.max(best[i+1][j],best[i][j+1],like[i][j]?like[i][j]+best[i+1][j+1]:0);
+  const out=[];
+  for(let i=0,j=0;i<n&&j<m;){
+    if(like[i][j]&&best[i][j]===like[i][j]+best[i+1][j+1]){out.push([i++,j++])}
+    else if(best[i][j]===best[i+1][j])i++;else j++;
+  }
+  return out;
+}
+/**
+ * Every change from a to b. `path` belongs to a JSON Patch applied in order,
+ * `at` is where a reader finds the item: in a for removals, in b otherwise.
+ */
+function diff(a,b){
+  const out=[],seen=new WeakMap(),text=v=>canon(v,seen),step=k=>'/'+String(k).replaceAll('~','~0').replaceAll('/','~1');
+  const same=(x,y)=>x===y||(typeof x==='object'&&typeof y==='object'&&x&&y&&text(x)===text(y));
+  const label=v=>isObject(v)?[v.name,v.id,v.key].find(t=>typeof t==='string'||typeof t==='number'):undefined;
+  function walk(x,y,path,at,who){ // who: the name of the nearest list item, so readers need not count
+    if(same(x,y))return;
+    if(Array.isArray(x)&&Array.isArray(y))list(x,y,path,at,who);
+    else if(isObject(x)&&isObject(y)){
+      for(const k of Object.keys(x))if(own(y,k))walk(x[k],y[k],path+step(k),at+step(k),who);else out.push({op:'remove',path:path+step(k),at:at+step(k),old:x[k],who});
+      for(const k of Object.keys(y))if(!own(x,k))out.push({op:'add',path:path+step(k),at:at+step(k),value:y[k],who});
+    }else out.push({op:'replace',path,at,old:x,value:y,who});
+  }
+  function list(x,y,path,at,who){
+    const fixed=v=>v===null||typeof v==='number'||typeof v==='boolean'||Array.isArray(v);
+    if(x.length===y.length&&x.every(fixed)&&y.every(fixed)){x.forEach((v,i)=>walk(v,y[i],path+'/'+i,at+'/'+i,who));return}
+    const ids=new Map(),num=v=>{const t=text(v);if(!ids.has(t))ids.set(t,ids.size);return ids.get(t)},p=x.map(num),q=y.map(num);
+    if(p.length===q.length&&[...p].sort((i,j)=>i-j).join()===[...q].sort((i,j)=>i-j).join()){out.push({op:'replace',path,at,old:x,value:y,who,order:true});return}
+    let head=0,tail=0;
+    const short=Math.min(p.length,q.length);
+    while(head<short&&p[head]===q[head])head++;
+    while(tail<short-head&&p.at(-1-tail)===q.at(-1-tail))tail++;
+    const inner=common(p.slice(head,p.length-tail),q.slice(head,q.length-tail))??[];
+    const kept=[...inner.map(([i,j])=>[i+head,j+head]),[p.length-tail,q.length-tail]];
+    let i=head,j=head,k=head; // k: index in the list as the patch has changed it so far
+    for(const [ni,nj] of kept){
+      const pairs=pairUp(x.slice(i,ni),y.slice(j,nj)).map(([u,v])=>[u+i,v+j]);
+      for(const [u,v] of [...pairs,[ni,nj]]){
+        for(;i<u;i++)out.push({op:'remove',path:path+'/'+k,at:at+'/'+i,old:x[i]});
+        for(;j<v;j++,k++)out.push({op:'add',path:path+'/'+k,at:at+'/'+j,value:y[j]});
+        if(u<ni){walk(x[u],y[v],path+'/'+k,at+'/'+v,label(y[v])??who);i++;j++;k++}
+      }
+      i=ni+1;j=nj+1;k++;
+    }
+  }
+  walk(a,b,'','');
+  return out;
+}
+const toPatch=changes=>changes.map(({op,path,value})=>op==='remove'?{op,path}:{op,path,value});
+/** Apply a JSON Patch made of add, remove and replace. The input is left alone. */
+function applyPatch(doc,patch){
+  const copy=v=>v&&typeof v==='object'?structuredClone(v):v;
+  let root=copy(doc);
+  for(const {op,path,value} of patch){
+    if(!path){root=copy(value);continue}
+    const keys=path.slice(1).split('/').map(k=>k.replaceAll('~1','/').replaceAll('~0','~')),last=keys.pop();
+    const at=keys.reduce((v,k)=>v[k],root);
+    if(Array.isArray(at)){op==='add'?at.splice(+last,0,copy(value)):op==='remove'?at.splice(+last,1):at[+last]=copy(value)}
+    else if(op==='remove')delete at[last];
+    else Object.defineProperty(at,last,{value:copy(value),writable:true,enumerable:true,configurable:true}); // safe for __proto__
+  }
+  return root;
+}
+/** JSON, or JSON wrapped in Base64. Also reports integers that JavaScript cannot hold exactly. */
+function readSave(text){
+  text=text.replace(/^\uFEFF/,'');
+  let data,error;
+  try{data=JSON.parse(text)}catch(e){
+    error=e;
+    if(/^[\w+/=\s-]{8,}$/.test(text))try{
+      data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(text.replace(/\s/g,'').replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))));error=null;
+    }catch{}
+  }
+  if(error)throw Object.assign(Error(error.message),{line:errorLine(text)});
+  const big=[];
+  if(/\d{16}/.test(text))(function look(v,path){
+    if(typeof v==='number'){if(Number.isInteger(v)&&!Number.isSafeInteger(v)&&big.length<3)big.push(path||'/')}
+    else if(v&&typeof v==='object')for(const k of Object.keys(v))look(v[k],path+'/'+k);
+  })(data,'');
+  return {data,big};
+}
+/** Line of the first syntax error. Browsers often leave it out of the message. */
+function errorLine(text){
+  const token=/\s*([[\]{},:]|"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[\da-fA-F]{4}))*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/y,open=[];
+  let want='value',pos=0;
   try{
-    const parsed=['之前','之后'].map((name,i)=>{
-      try{return JSON.parse($('json'+i).value)}
-      catch{throw Error('「'+name+'」无法解析。请检查 JSON 格式。')}
-    });
-    data=diff(...parsed);
-  }catch(e){say(e.message)}
-  render();
-}
-let visible=500;
-function render(expand=false){
-  visible=expand===true?visible+500:500;
-  if(expand!==true)$('rows').closest('.scroll').scrollTop=0;
-  $('rows').replaceChildren();$('filters').replaceChildren();
-  $('export').disabled=!data.length;
-  for(const [key,name] of Object.entries(labels)){
-    const btn=document.createElement('button');
-    btn.textContent=name+' '+(key==='all'?data.length:data.filter(d=>d.op===key).length);
-    btn.setAttribute('aria-pressed',filter===key);
-    btn.onclick=()=>{filter=key;render();$('filters').querySelector('[aria-pressed=true]').focus()};
-    $('filters').append(btn);
-  }
-  const q=$('query').value.toLowerCase();
-  const selected=data.filter(d=>(filter==='all'||d.op===filter)&&(!q||[d.path,JSON.stringify(d.old),JSON.stringify(d.value)].join(' ').toLowerCase().includes(q)));
-  $('more').hidden=visible>=selected.length;
-  for(const d of selected.slice(0,visible)){
-    const tr=document.createElement('tr');tr.className=d.op;
-    for(const text of [labels[d.op],d.path||'(root)',JSON.stringify(d.old)??'—',JSON.stringify(d.value)??'—']){
-      const td=document.createElement('td');
-      const value=tr.children.length?td:document.createElement('span');
-      value.textContent=text;
-      if(value!==td)td.append(value);
-      tr.append(td);
+    for(let m;(m=token.exec(text));pos=token.lastIndex){
+      const t=m[1],inside=open.at(-1);
+      if(want==='comma'&&t===','&&inside)want=inside==='{'?'key':'value';
+      else if((want==='comma'||want==='first')&&inside&&t===(inside==='{'?'}':']')){open.pop();want='comma'}
+      else if(want==='colon'&&t===':')want='value';
+      else if((want==='key'||(want==='first'&&inside==='{'))&&t[0]==='"')want='colon';
+      else if((want==='value'||(want==='first'&&inside==='['))&&!['}',']',',',':'].includes(t)){
+        if(t==='['||t==='{'){open.push(t);want='first'}else want='comma';
+      }else break;
     }
-    if(typeof d.value==='number'&&typeof d.old==='number'){
-      const delta=Number((d.value-d.old).toPrecision(12));
-      const badge=document.createElement('b');
-      badge.className=delta>0?'delta':'delta loss';
-      badge.textContent=(delta>0?'+':'')+delta;
-      tr.lastChild.append(badge);
-    }
-    $('rows').append(tr);
-  }
-  $('count').textContent=$('notice').textContent?'':!data.length?'两份存档一致。':!selected.length?'没有符合条件的差异。':
-    (selected.length>visible?'已显示 '+visible+' 项 · ':'')+'匹配 '+selected.length+' 项，共 '+data.length+' 项差异';
+  }catch{return null}
+  return (text.slice(0,pos)+/^\s*/.exec(text.slice(pos))[0]).split('\n').length;
 }
-$('export').onclick=()=>download('changes.json',JSON.stringify(data.map(({old,...patch})=>patch),null,2),'application/json');
-$('more').onclick=()=>render(true);
-$('swap').onclick=()=>{
-  [$('name0').textContent,$('name1').textContent]=[$('name1').textContent,$('name0').textContent];
-  [$('json0').value,$('json1').value]=[$('json1').value,$('json0').value];compare()};
-$('query').oninput=render;
-$('sample').onclick=()=>{
-  $('query').value='';
-  demo.forEach((d,i)=>{
-    $('json'+i).value=JSON.stringify(d,null,2);
-    $('name'+i).textContent=i?'示例 · 灯塔.json':'示例 · 海港.json';
+const change=(a,b)=>Number((b-a).toPrecision(12));
+// </core>
+
+const $=id=>document.getElementById(id),all=q=>[...document.querySelectorAll(q)],el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+const memory={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let lang=new URLSearchParams(location.search).get('lang')??memory.get('akuya-lang')??(navigator.language.startsWith('zh')?'zh':'en');
+lang=lang==='en'?'en':'zh';
+const L=(zh,en)=>lang==='en'?en:zh;
+
+const demo=()=>[
+  {player:{level:7,coins:420,hp:80},stage:L('海港','Harbour'),inventory:[L('钥匙','key'),L('蓝药水','blue potion')],crew:[{name:'Mia',hp:40},{name:'Tov',hp:55},{name:'Rin',hp:30}],quest:{letter:L('送到灯塔','take it to the lighthouse')}},
+  {player:{level:8,coins:585,hp:100},stage:L('灯塔','Lighthouse'),inventory:[L('钥匙','key'),L('星砂','stardust'),L('指南针','compass')],crew:[{name:'Tov',hp:48},{name:'Rin',hp:30}],badges:[L('夜航者','Night Sailor')]}];
+const panels=all('.panel').map(box=>({box,name:box.querySelector('span'),area:box.querySelector('textarea'),open:box.querySelector('button'),file:box.querySelector('input')}));
+let changes=[],problems=[],warnings=[],checked=false,op='all',isDemo=false;
+
+function compare(){
+  const read=panels.map((p,i)=>{
+    const side=i?['之后','After']:['之前','Before'];
+    if(!p.area.value.trim())return {problem:[`「${side[0]}」还是空的。`,`“${side[1]}” is empty.`]};
+    try{const v=readSave(p.area.value);return {...v,side}}
+    catch(e){return {problem:[`「${side[0]}」不是有效的 JSON${e.line?`，问题在第 ${e.line} 行附近`:''}。`,`“${side[1]}” is not valid JSON${e.line?`. Look near line ${e.line}`:''}.`]}}
   });
-  compare();
+  problems=read.flatMap(r=>r.problem?[r.problem]:[]);
+  warnings=read.flatMap(r=>r.big?.length?[[`「${r.side[0]}」里有 JavaScript 无法精确表示的大整数，末几位可能不准：${r.big.join('、')}`,`“${r.side[1]}” has integers too large for JavaScript to hold exactly, so their last digits may be off: ${r.big.join(', ')}`]]:[]);
+  changes=[];checked=false;op='all';
+  if(!problems.length){
+    const [a,b]=read.map(r=>r.data);
+    changes=diff(a,b);checked=canon(applyPatch(a,toPatch(changes)))===canon(b);
+    if(!checked)problems.push(['自检没有通过：导出的差异不能还原「之后」。请不要使用这次的导出结果。','The self-check failed: the export does not reproduce “After”. Do not use this export.']);
+  }
+  draw();
+}
+const words={add:()=>L('新增','Added'),remove:()=>L('删除','Removed'),replace:()=>L('修改','Changed')};
+function draw(){
+  document.documentElement.lang=lang==='en'?'en':'zh-CN';
+  document.title=L('Save Diff · 游戏存档对比','Save Diff · Compare game saves');
+  for(const n of all('[data-en]')){n.dataset.zh??=n.textContent;n.textContent=L(n.dataset.zh,n.dataset.en)}
+  const q=$('query');q.dataset.zhPh??=q.placeholder;q.placeholder=L(q.dataset.zhPh,q.dataset.enPh);q.setAttribute('aria-label',q.placeholder);
+  $('lang').textContent=L('English','中文');$('lang').lang=L('en','zh-CN');
+  $('swap').setAttribute('aria-label',L('交换两份存档','Swap the two saves'));$('swap').title=$('swap').getAttribute('aria-label');
+  panels.forEach((p,i)=>p.area.setAttribute('aria-label',i?L('之后的存档','The save after'):L('之前的存档','The save before')));
+  document.body.dataset.drop=L('松开以打开存档，可以一次拖两份','Drop to open. You can drop two saves at once');
+  $('notice').textContent=[...problems,...warnings].map(v=>L(...v)).join('\n');
+  const ok=!problems.length,n=k=>changes.filter(c=>c.op===k).length;
+  $('view').hidden=!ok||!changes.length;$('save').disabled=!ok||!changes.length;
+  $('finding').textContent=!ok?L('等待两份完整的存档','Waiting for two complete saves'):!changes.length?L('两份存档完全一致','The two saves are identical'):L(`${changes.length.toLocaleString()} 处不同`,`${changes.length.toLocaleString()} ${changes.length===1?'difference':'differences'}`);
+  $('about').textContent=!ok?L('打开、粘贴或拖入 JSON 存档。','Open, paste or drop JSON saves.'):!changes.length?L('键的顺序不同不算差异。','Key order does not count as a difference.')
+    :L(`新增 ${n('add')}，删除 ${n('remove')}，修改 ${n('replace')}。已自检：按导出的差异修改「之前」，得到的就是「之后」。`,`${n('add')} added, ${n('remove')} removed, ${n('replace')} changed. Self-check passed: applying the export to “Before” gives “After”.`);
+  $('ops').replaceChildren(...['all','add','remove','replace'].map(k=>{
+    const b=el('button',(k==='all'?L('全部','All'):words[k]())+' '+(k==='all'?changes.length:n(k)));
+    b.setAttribute('aria-pressed',op===k);b.onclick=()=>{op=k;draw();$('ops').querySelector('[aria-pressed=true]').focus()};return b;
+  }));
+  const nums=changes.filter(c=>typeof c.old==='number'&&typeof c.value==='number').sort((a,b)=>a.at.split('/').length-b.at.split('/').length).slice(0,5);
+  $('stats').hidden=!nums.length;
+  $('stats').replaceChildren(...nums.map(c=>{const d=el('div'),by=change(c.old,c.value);d.append(el('dt',c.at.slice(1)+(c.who!==undefined?` · ${c.who}`:'')),el('dd',c.value.toLocaleString('en-US',{maximumFractionDigits:6})),el('small',signed(by)+L(`，之前 ${c.old.toLocaleString('en-US',{maximumFractionDigits:6})}`,`, was ${c.old.toLocaleString('en-US',{maximumFractionDigits:6})}`),by>0?'up':'down'));return d}));
+  rows();
+}
+const signed=n=>(n>0?'+':'−')+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:6});
+const show=v=>{const s=JSON.stringify(v);return s.length>64&&v&&typeof v==='object'?JSON.stringify(v,null,2):s};
+function rows(){
+  const terms=$('query').value.toLowerCase().split(/\s+/).filter(t=>t&&t!=='-'),out=terms.filter(t=>t[0]==='-').map(t=>t.slice(1)),want=terms.filter(t=>t[0]!=='-');
+  const hits=changes.filter(c=>{
+    if(op!=='all'&&c.op!==op)return false;
+    if(!terms.length)return true;
+    const hay=(c.at+' '+(c.who??'')+' '+(c.old===undefined?'':JSON.stringify(c.old))+' '+(c.value===undefined?'':JSON.stringify(c.value))).toLowerCase();
+    return want.every(t=>hay.includes(t))&&!out.some(t=>hay.includes(t));
+  });
+  const groups=new Map();
+  for(const c of hits){const k=c.at.split('/')[1]??'';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(c)}
+  $('none').hidden=hits.length>0;$('none').textContent=L('没有符合条件的差异。','No differences match.');
+  $('list').replaceChildren(...[...groups].map(([key,list],i)=>{
+    const d=el('details',null,'group'),s=el('summary',key.replaceAll('~1','/').replaceAll('~0','~')||L('整个文件','Whole file'));
+    s.append(el('small',L(`${list.length} 处`,`${list.length}`)));d.append(s);
+    const more=el('button',L('显示更多','Show more'));let shown=0;
+    const grow=()=>{for(const c of list.slice(shown,shown+200))more.before(row(c));shown+=200;more.hidden=shown>=list.length};
+    d.append(more);more.onclick=grow;
+    const fill=()=>{if(!shown)grow()};
+    d.ontoggle=()=>d.open&&fill();
+    if(hits.length<=300||!i){d.open=true;fill()}
+    return d;
+  }));
+}
+function row(c){
+  const r=el('div',null,'row '+c.op),was=el('code',c.old===undefined?'':show(c.old),'was'),now=el('code',c.value===undefined?'':show(c.value),'now');
+  was.dataset.side=L('之前','Before');now.dataset.side=L('之后','After');
+  if(typeof c.old==='number'&&typeof c.value==='number'){const by=change(c.old,c.value);now.append(el('b',signed(by),by>0?'up':'down'))}
+  if(c.order)now.append(el('small',L('内容没变，只是顺序不同','Same items in a different order')));
+  const path=el('code',c.at||L('（整个文件）','(whole file)'),'path');
+  if(c.who!==undefined)path.append(el('small',c.who));
+  r.append(el('span',words[c.op](),'tag'),path,was,el('span','→','to'),now);
+  return r;
+}
+function put(i,text,name){panels[i].area.value=text;panels[i].name.textContent=name}
+async function take(files,i){
+  files=[...files].slice(0,2);
+  if(files.length===2){files.sort((a,b)=>a.lastModified-b.lastModified);i=0}
+  let texts;
+  try{texts=await Promise.all(files.map(f=>f.text()))}
+  catch{problems=[['无法读取这个文件。','This file could not be read.']];changes=[];draw();return}
+  texts.forEach((text,k)=>put(i+k,text,files[k].name));
+  if(isDemo&&files.length===1)put(1-i,'',''); // the example does not belong next to a real save
+  isDemo=false;$('query').value='';compare();
+}
+panels.forEach((p,i)=>{
+  p.open.onclick=()=>p.file.click();
+  p.file.onchange=()=>{take(p.file.files,i);p.file.value=''};
+  p.area.oninput=()=>{isDemo=false;p.name.textContent='';compare()};
+});
+$('swap').onclick=()=>{const [a,b]=panels.map(p=>[p.area.value,p.name.textContent]);put(0,...b);put(1,...a);compare()};
+const sample=()=>{demo().forEach((d,i)=>put(i,JSON.stringify(d,null,2),i?L('示例：到达灯塔','Example: at the lighthouse'):L('示例：海港出发','Example: leaving the harbour')));isDemo=true;$('query').value='';compare()};
+$('sample').onclick=sample;
+$('query').oninput=rows;
+$('save').onclick=()=>{
+  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(toPatch(changes),null,2)],{type:'application/json-patch+json'}));a.download='save-diff.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
-$('sample').click();
+function report(){
+  const cell=v=>v===undefined?'':'`'+JSON.stringify(v).slice(0,80).replaceAll('|','\\|').replaceAll('`','ˋ')+'`';
+  return [L('| 变化 | 路径 | 之前 | 之后 |','| Change | Path | Before | After |'),'| :-- | :-- | :-- | :-- |',...changes.slice(0,100).map(c=>`| ${words[c.op]()} | \`${c.at||'/'}\`${c.who!==undefined?' '+String(c.who).replaceAll('|','\\|'):''} | ${cell(c.old)} | ${cell(c.value)} |`),
+    ...(changes.length>100?['',L(`另有 ${changes.length-100} 处。`,`And ${changes.length-100} more.`)]:[])].join('\n');
+}
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true}catch{}
+  const area=el('textarea',text);area.style.cssText='position:fixed;opacity:0';document.body.append(area);area.select();
+  const ok=document.execCommand('copy');area.remove();return ok;
+}
+$('copy').onclick=async()=>{
+  const ok=await copy(report());
+  $('copy').textContent=ok?L('已复制','Copied'):L('复制失败','Copy failed');
+  setTimeout(()=>$('copy').textContent=L('复制摘要','Copy summary'),1600);
+};
+$('lang').onclick=()=>{lang=L('en','zh');memory.set('akuya-lang',lang);if(isDemo)sample();else draw()};
+addEventListener('dragover',e=>{
+  if(!e.dataTransfer?.types.includes('Files'))return;
+  e.preventDefault();
+  const on=e.target.closest?.('.panel');
+  for(const p of panels)p.box.classList.toggle('over',p.box===on);
+  document.body.classList.toggle('drop',!on);
+});
+const calm=()=>{document.body.classList.remove('drop');for(const p of panels)p.box.classList.remove('over')};
+addEventListener('dragleave',e=>{if(!e.relatedTarget)calm()});
+addEventListener('drop',e=>{
+  e.preventDefault();calm();
+  if(!e.dataTransfer.files.length)return;
+  const on=panels.findIndex(p=>p.box===e.target.closest?.('.panel')),empty=panels.findIndex(p=>!p.area.value.trim());
+  take(e.dataTransfer.files,on>=0?on:isDemo?0:empty>=0?empty:1);
+});
+sample();
+}
 </script>
+</body>
 </html>
