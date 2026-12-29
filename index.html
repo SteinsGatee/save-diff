@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Save Diff · 游戏存档对比</title>
+<style>
+:root{--ink:#232040;--muted:#605e7b;--line:#d8d6e6;--violet:#5643c6;--mint:#b9f27f;--paper:#fff;--mono:ui-monospace,'SFMono-Regular',Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background-color:#f3f2f8;background-image:radial-gradient(#dfddec 0.9px,transparent 1px);background-size:16px 16px;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+main{width:min(1140px,92%);margin:auto}
+header,footer,.row,.title,.actions,header strong,h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.row,.title{justify-content:space-between}
+header{padding:21px 0;border-bottom:1px solid #d4d0e4}
+header strong{font:900 20px var(--mono);letter-spacing:-.8px}
+header span,.sub,footer{font-size:13px;color:var(--muted)}
+header span:before{display:inline-block;content:"";width:8px;height:8px;background:#56ad6f;border-radius:2px;margin-right:7px}
+.title{margin:27px 0 23px}.actions{gap:8px}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,3vw,36px);line-height:1.35;letter-spacing:-.04em}
+p{margin-top:6px;color:var(--muted)}h2{font-size:16px;min-width:0;flex-wrap:nowrap}
+a{color:inherit;text-underline-offset:4px}
+button,input,textarea{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;min-width:0;max-width:100%}
+button,input{min-height:40px;padding:8px 13px;font-size:14px}
+button{font-weight:600;cursor:pointer;box-shadow:0 2px #dbd8e9}
+button:hover:enabled{border-color:var(--violet)}button:active:enabled{transform:translateY(1px);box-shadow:none}
+button.main,button[aria-pressed=true]{color:white;background:var(--violet);border-color:var(--violet);box-shadow:0 2px #352790}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #8b72f5;outline-offset:3px}
+.box{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0;box-shadow:0 3px 0 #e0deec}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-bottom:20px}
+.split .box{padding:0;overflow:hidden;background:#211f36;border-color:#393655;box-shadow:0 4px #c9c5dd}
+.split .row{padding:12px 16px;flex-wrap:nowrap;color:#fff;border-bottom:1px solid #47435e;background:#302d4b}
+.split button{box-shadow:none;border-color:#615e7d;color:#fff;background:#3d3a59;flex:none;min-height:36px;padding:6px 11px;font-size:13px}
+.split button:hover:enabled{background:#514d78;border-color:#aca3fb}
+.slot{font:800 15px var(--mono);background:#c9bbff;color:#211f36;padding:4px 8px;border-radius:5px}
+.split section:last-child .slot{background:var(--mint)}
+.filename{font:12px var(--mono);font-weight:400;color:#c7c5dc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+textarea{display:block;resize:vertical;tab-size:2;width:100%;padding:14px 18px;background:#211f36;color:#e3defd;caret-color:var(--mint);border:0;outline-offset:-3px;border-radius:0;font:14px/1.55 var(--mono);min-height:108px;scrollbar-color:#5c587a #211f36}
+textarea:focus-visible{outline-offset:-3px}
+.split section:last-child textarea{color:#d6f3d3}
+.split .drag{outline:3px dashed var(--violet);outline-offset:3px}
+#query{width:265px;background:#f8f7fd}
+#filters button{box-shadow:none;border-color:transparent}
+#filters button[aria-pressed=false]{color:var(--muted);background:#f2f1f8}
+#filters button:hover{border-color:var(--violet)}
+.scroll{overflow:auto;max-height:540px;margin:18px 0 0}
+table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:14px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid #e6e4ef;overflow-wrap:anywhere}
+th{font-weight:600;color:var(--muted);font-size:13px;background:#f4f3f9;position:sticky;top:0;z-index:1}
+th:first-child{width:92px}th:nth-child(2){width:31%}
+td:not(:first-child){font:14px/1.5 var(--mono);white-space:pre-wrap}
+td:nth-child(3){color:var(--muted)}
+tr:hover td{background:#faf9ff}
+td span,.delta{display:inline-block;white-space:nowrap;border-radius:5px;font:600 12px/1.55 var(--mono);padding:2px 8px}
+.replace span{color:#5941c4;background:#eee9ff}
+.add span,.delta{color:#14623a;background:#e0f7e8}
+.remove span,.loss{color:#ac3249;background:#ffe8ed}
+.delta{margin-left:8px;white-space:normal}
+#count{margin:13px 0 0}#more{margin-top:12px}
+#notice:not(:empty){padding:10px 14px;margin:14px 0;background:#ffe6eb;border-left:3px solid #be3652;border-radius:4px;overflow-wrap:anywhere}
+details{margin:22px 0;font-size:14px}summary{cursor:pointer;font-weight:600;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:20px 0 30px}
+@media(max-width:760px){
+  header{padding:15px 0}header strong{font-size:17px}header span{font-size:12px}
+  .title{margin:22px 0 18px;gap:16px}p{font-size:14px}
+  .split{grid-template-columns:minmax(0,1fr);gap:14px}.box{padding:14px}
+  .split .row{padding:9px 12px}textarea{height:124px;font-size:16px;padding:10px 14px}
+  #query{width:100%;font-size:16px}#filters{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  button,#filters button{font-size:13px;padding:8px;overflow-wrap:anywhere}
+  .title .actions{display:grid;grid-template-columns:auto auto auto;width:100%;gap:5px}
+  .scroll{max-height:none;overflow:visible;margin-top:9px}table,tbody{display:block}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tr{display:grid;grid-template-columns:57px minmax(0,1fr) 50%;padding:12px 0;border-top:1px solid #e6e4ef;gap:8px 4px}
+  td{padding:0;border:0}td:nth-child(2){grid-column:2/4;align-self:center}
+  td:nth-child(3){grid-column:1/3}td:nth-child(4){grid-column:3}
+  td:nth-child(3),td:nth-child(4){padding:6px 9px;border-radius:6px;background:#f7f6fb}
+  td:nth-child(3):before,td:nth-child(4):before{display:block;font:12px/1.6 sans-serif;color:var(--muted)}
+  td:nth-child(3):before{content:"之前"}td:nth-child(4):before{content:"之后"}
+  td:not(:first-child){font-size:13px}.delta{margin-left:5px}
+}
+</style>
+<main>
+<header><strong>
+<svg width="34" height="34" viewBox="0 0 16 16" fill="#302d4b" aria-hidden="true" shape-rendering="crispEdges">
+<path d="M1 1h12v1h1v1h1v12H1z"/><path fill="#b6a4ff" d="M2 2h1v5h9V2h1v1h1v11h-1V8H3v6H2z"/>
+<path fill="#c7ed96" d="M4 9h8v5H4zM5 2h4v4H5zM10 2h1v4h-1z"/><path d="M6 10h4v1H6zM6 12h3v1H6z"/></svg>
+Save Diff</strong><span>本地处理 · 数据不上传</span></header>
+<div class="title"><div><h1>游戏存档对比</h1><p>拖入或粘贴两份 JSON，查看数值、背包与任务进度的变化。</p></div><div class="actions"><button id="sample">载入示例</button><button id="swap">交换存档 ⇄</button><button class="main" id="export">导出差异 ↓</button></div></div>
+<div id="notice" role="status"></div>
+<div class="split" id="inputs"></div>
+<section class="box">
+<div class="row"><div class="actions" id="filters"></div><input id="query" type="search" placeholder="按路径或值筛选…" aria-label="按路径或值筛选"></div>
+<div class="scroll"><table><thead><tr><th>状态</th><th>路径</th><th>之前</th><th>之后</th></tr></thead><tbody id="rows"></tbody></table></div><button id="more" hidden>显示更多差异</button><p class="sub" id="count" role="status"></p>
+</section>
+<details><summary>数组、路径和导出规则</summary><p>数组按下标比较，对象忽略键顺序。新增或删除整个分支只记一次。路径用 JSON Pointer，根节点在表中显示为 (root)。数字旁的增减量等于后值减前值。导出包含全部差异，格式是按顺序执行的 JSON Patch。建议先备份，工具不会修改原文件。超大整数 ID 请在原始数据中用字符串表示。</p></details>
+<footer><a href="https://github.com/SteinsGatee/save-diff">源代码 ↗</a><a href="https://github.com/SteinsGatee">Akuya · 未来道具研究所</a></footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+function say(message=''){ $('notice').textContent=message }
+function download(name,data,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([data],{type}));
+  a.download=name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const demo=[
+  {player:{level:7,coins:420,hp:80},stage:'海港',inventory:['钥匙','蓝药水'],quest:{letter:'送到灯塔'}},
+  {player:{level:8,coins:585,hp:100},stage:'灯塔',inventory:['钥匙','星砂','指南针'],badges:['夜航者']}
+];
+for(const [i,title] of ['之前','之后'].entries()){
+  const div=document.createElement('section');div.className='box';
+  div.innerHTML='<div class="row"><h2><span class="slot">'+(i?"B":"A")+'</span>'+title+'</h2><span class="filename" id="name'+i+'"></span><button id="open'+i+'">打开 JSON</button></div>'+
+    '<input hidden type="file" id="file'+i+'" accept=".json,.txt,application/json">'+
+    '<textarea rows="7" spellcheck="false" id="json'+i+'" aria-label="'+title+'的存档"></textarea>';
+  $('inputs').append(div);
+  $('open'+i).onclick=()=>$('file'+i).click();
+  async function readFile(file){
+    if(!file)return;
+    try{
+      $('json'+i).value=await file.text();
+      $('name'+i).textContent=file.name;
+      compare();
+    }catch{say('无法读取「'+file.name+'」。')}
+  }
+  $('file'+i).onchange=e=>{readFile(e.target.files[0]);e.target.value=''};
+  div.ondragover=e=>{e.preventDefault();div.classList.add('drag')};
+  div.ondragleave=()=>div.classList.remove('drag');
+  div.ondrop=e=>{
+    e.preventDefault();div.classList.remove('drag');readFile(e.dataTransfer.files[0]);
+  };
+  $('json'+i).oninput=()=>{$('name'+i).textContent='手动编辑';compare()};
+}
+function diff(a,b){
+  const result=[];
+  function walk(x,y,path){
+    if(x===y)return;
+    if(x===undefined){result.push({op:'add',path,value:y});return}
+    if(y===undefined){result.push({op:'remove',path,old:x});return}
+    if(!x||!y||typeof x!=='object'||typeof y!=='object'||Array.isArray(x)!==Array.isArray(y)){
+      result.push({op:'replace',path,old:x,value:y});return;
+    }
+    if(Array.isArray(x)){
+      for(let i=0;i<Math.min(x.length,y.length);i++)walk(x[i],y[i],path+'/'+i);
+      for(let i=x.length-1;i>=y.length;i--)walk(x[i],undefined,path+'/'+i);
+      for(let i=x.length;i<y.length;i++)walk(undefined,y[i],path+'/'+i);
+    }else{
+      for(const k of new Set([...Object.keys(x),...Object.keys(y)])){
+        const key=k.replaceAll('~','~0').replaceAll('/','~1');
+        walk(Object.hasOwn(x,k)?x[k]:undefined,Object.hasOwn(y,k)?y[k]:undefined,path+'/'+key);
+      }
+    }
+  }
+  walk(a,b,'');return result;
+}
+const labels={all:'全部',add:'新增',remove:'删除',replace:'修改'};
+let data=[],filter='all';
+function compare(){
+  say();data=[];filter='all';
+  try{
+    const parsed=['之前','之后'].map((name,i)=>{
+      try{return JSON.parse($('json'+i).value)}
+      catch{throw Error('「'+name+'」无法解析。请检查 JSON 格式。')}
+    });
+    data=diff(...parsed);
+  }catch(e){say(e.message)}
+  render();
+}
+let visible=500;
+function render(expand=false){
+  visible=expand===true?visible+500:500;
+  if(expand!==true)$('rows').closest('.scroll').scrollTop=0;
+  $('rows').replaceChildren();$('filters').replaceChildren();
+  $('export').disabled=!data.length;
+  for(const [key,name] of Object.entries(labels)){
+    const btn=document.createElement('button');
+    btn.textContent=name+' '+(key==='all'?data.length:data.filter(d=>d.op===key).length);
+    btn.setAttribute('aria-pressed',filter===key);
+    btn.onclick=()=>{filter=key;render();$('filters').querySelector('[aria-pressed=true]').focus()};
+    $('filters').append(btn);
+  }
+  const q=$('query').value.toLowerCase();
+  const selected=data.filter(d=>(filter==='all'||d.op===filter)&&(!q||[d.path,JSON.stringify(d.old),JSON.stringify(d.value)].join(' ').toLowerCase().includes(q)));
+  $('more').hidden=visible>=selected.length;
+  for(const d of selected.slice(0,visible)){
+    const tr=document.createElement('tr');tr.className=d.op;
+    for(const text of [labels[d.op],d.path||'(root)',JSON.stringify(d.old)??'—',JSON.stringify(d.value)??'—']){
+      const td=document.createElement('td');
+      const value=tr.children.length?td:document.createElement('span');
+      value.textContent=text;
+      if(value!==td)td.append(value);
+      tr.append(td);
+    }
+    if(typeof d.value==='number'&&typeof d.old==='number'){
+      const delta=Number((d.value-d.old).toPrecision(12));
+      const badge=document.createElement('b');
+      badge.className=delta>0?'delta':'delta loss';
+      badge.textContent=(delta>0?'+':'')+delta;
+      tr.lastChild.append(badge);
+    }
+    $('rows').append(tr);
+  }
+  $('count').textContent=$('notice').textContent?'':!data.length?'两份存档一致。':!selected.length?'没有符合条件的差异。':
+    (selected.length>visible?'已显示 '+visible+' 项 · ':'')+'匹配 '+selected.length+' 项，共 '+data.length+' 项差异';
+}
+$('export').onclick=()=>download('changes.json',JSON.stringify(data.map(({old,...patch})=>patch),null,2),'application/json');
+$('more').onclick=()=>render(true);
+$('swap').onclick=()=>{
+  [$('name0').textContent,$('name1').textContent]=[$('name1').textContent,$('name0').textContent];
+  [$('json0').value,$('json1').value]=[$('json1').value,$('json0').value];compare()};
+$('query').oninput=render;
+$('sample').onclick=()=>{
+  $('query').value='';
+  demo.forEach((d,i)=>{
+    $('json'+i).value=JSON.stringify(d,null,2);
+    $('name'+i).textContent=i?'示例 · 灯塔.json':'示例 · 海港.json';
+  });
+  compare();
+};
+$('sample').click();
+</script>
+</html>
