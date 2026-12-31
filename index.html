@@ -421,7 +421,7 @@ $('copy').onclick=async()=>{
   $('copy').textContent=ok?L('已复制','Copied'):L('复制失败','Copy failed');
   setTimeout(()=>$('copy').textContent=L('复制摘要','Copy summary'),1600);
 };
-$('lang').onclick=()=>{lang=L('en','zh');memory.set('akuya-lang',lang);if(isDemo)sample();else draw()};
+$('lang').onclick=()=>{lang=L('en','zh');memory.set('akuya-lang',lang);if(isDemo)sample();else draw();const url=new URL(location);if(url.searchParams.has('lang')){url.searchParams.set('lang',lang);history.replaceState(history.state,'',url)}};
 addEventListener('dragover',e=>{
   if(!e.dataTransfer?.types.includes('Files'))return;
   e.preventDefault();
